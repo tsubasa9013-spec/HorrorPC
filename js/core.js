@@ -44,7 +44,7 @@ PC.installApp=id=>{const a=PC.appCatalog.find(x=>x.id===id);if(!a||PC.state.inst
 PC.uninstallApp=id=>{if(!PC.state.installedApps.includes(id))return;PC.state.installedApps=PC.state.installedApps.filter(x=>x!==id);PC.apps=PC.apps.filter(x=>x.id!==id);PC.windows.filter(w=>w.id===id).forEach(PC.close);PC.save();PC.refreshAppMenus();PC.toast("アプリ ストア","アプリをアンインストールしました。");};
 PC.boot=()=>{
 PC.load();setTimeout(()=>{$("boot-status").textContent="ユーザー環境を読み込んでいます...";},850);
-setTimeout(()=>{$("boot").classList.add("hidden");$("desktop").classList.remove("hidden");PC.renderIcons();PC.updateClock();PC.updateBattery();setInterval(PC.updateClock,1000);setInterval(PC.powerTick,15000);PC.toast("NORTHSTAR OS","ようこそ。新しいPCの準備ができました。");PC.story&&PC.story.start();},3000);
+setTimeout(()=>{$("boot").classList.add("hidden");$("desktop").classList.remove("hidden");PC.renderIcons();PC.updateClock();PC.updateBattery();setInterval(PC.updateClock,1000);setInterval(PC.powerTick,15000);PC.toast("NORTHSTAR OS","ようこそ。新しいPCの準備ができました。");if(PC.state.settings.autoUpdate)setTimeout(()=>PC.toast("Northstar Update","インストール済みアプリは最新の状態です。"),5200);PC.story&&PC.story.start();},3000);
 };
 
 PC.applySettings=()=>{
@@ -86,6 +86,7 @@ PC.deleteDesktop=el=>{PC.dialog("削除の確認","このショートカット�
 PC.createFile=(name,content,folder)=>{PC.fs[name]={type:"text",content:content||""};PC.meta[name]={date:PC.updateTime()};const f=PC.fs[folder||"ドキュメント"];if(f&&f.items&&!f.items.includes(name))f.items.push(name);PC.save();};
 PC.updateTime=()=>new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
 PC.renderApp=(w,arg)=>{const body=w.el.querySelector(".window-body");if(w.id==="files")PC.appsRender.files(body,arg);else if(w.id==="browser")PC.appsRender.browser(body);else if(w.id==="notes")PC.appsRender.notes(body,arg);else if(w.id==="bird")PC.appsRender.bird(body);else if(w.id==="terminal")PC.appsRender.terminal(body);else if(w.id==="settings")PC.appsRender.settings(body);else if(w.id==="store")PC.appsRender.store(body);else if(w.id==="calculator")PC.appsRender.calculator(body);else if(w.id==="fortune")PC.appsRender.fortune(body);else if(w.id==="reaction")PC.appsRender.reaction(body);else if(w.id==="memory")PC.appsRender.memory(body);else if(w.id==="dice")PC.appsRender.dice(body);else if(w.id==="paint")PC.appsRender.paint(body);else if(w.id==="music")PC.appsRender.music(body);else if(w.id==="mines")PC.appsRender.mines(body);else if(w.id==="2048")PC.appsRender.game2048(body);else if(w.id==="stopwatch")PC.appsRender.stopwatch(body);};
+document.addEventListener("pointerdown",e=>{if(e.target.closest("button")&&!e.target.closest(".bird-canvas"))PC.playSound("click");});
 $("start-button").onclick=()=>{$("start-menu").classList.toggle("hidden");$("calendar").classList.add("hidden");PC.refreshAppMenus();};
 $("start-menu").innerHTML='<div class="start-head">NORTHSTAR / APPS</div><div class="start-grid">'+PC.apps.map(a=>'<button class="start-entry" data-app="'+a.id+'"><span>'+a.icon+'</span>'+a.name+"</button>").join("")+'</div><div class="start-foot">ユーザー　　ローカル アカウント</div>';
 $("start-menu").querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>{$("start-menu").classList.add("hidden");PC.openApp(b.dataset.app);});
