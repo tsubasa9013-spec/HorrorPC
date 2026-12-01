@@ -37,10 +37,10 @@ PC.fs={
 };
 PC.meta={"はじめに.txt":{date:"09:12"},"仕事のメモ.txt":{date:"09:14"},"購入明細.txt":{date:"09:16"},"readme.txt":{date:"09:16"}};
 PC.save=()=>{try{localStorage.setItem("northstar-save",JSON.stringify({fs:PC.fs,state:PC.state,meta:PC.meta}));}catch(e){}};
-PC.load=()=>{try{const d=JSON.parse(localStorage.getItem("northstar-save"));if(d){PC.fs=d.fs||PC.fs;PC.state=Object.assign(PC.state,d.state||{});PC.meta=d.meta||PC.meta;}}catch(e){}PC.state.installedApps=Array.isArray(PC.state.installedApps)?PC.state.installedApps:[];PC.state.settings=Object.assign({dark:true,notifications:true,diagnostics:false,autoUpdate:true,sound:true,volume:55,wallpaper:"default",lowPower:false},PC.state.settings||{});PC.state.power=Object.assign({battery:100,charging:false,lastTick:Date.now(),warned:false},PC.state.power||{});PC.syncInstalledApps();PC.applySettings();};
+PC.load=()=>{try{const d=JSON.parse(localStorage.getItem("northstar-save"));if(d){PC.fs=d.fs||PC.fs;PC.state=Object.assign(PC.state,d.state||{});PC.meta=d.meta||PC.meta;}}catch(e){}PC.state.installedApps=Array.isArray(PC.state.installedApps)?PC.state.installedApps:[];PC.state.settings=Object.assign({dark:true,notifications:true,diagnostics:false,autoUpdate:true,sound:true,volume:55,wallpaper:"default",lowPower:false},PC.state.settings||{});PC.state.power=Object.assign({battery:100,charging:false,lastTick:Date.now(),warned:false,emptyNotified:false},PC.state.power||{});PC.state.power.lastTick=Date.now();PC.syncInstalledApps();PC.applySettings();};
 PC.syncInstalledApps=()=>{PC.state.installedApps.forEach(id=>{const a=PC.appCatalog.find(x=>x.id===id);if(a&&!PC.apps.some(x=>x.id===id))PC.apps.push(a);});};
 PC.refreshAppMenus=()=>{PC.renderIcons();$("start-menu").innerHTML='<div class="start-head">NORTHSTAR / APPS</div><div class="start-grid">'+PC.apps.map(a=>'<button class="start-entry" data-app="'+a.id+'"><span>'+a.icon+'</span>'+a.name+"</button>").join("")+'</div><div class="start-foot">ユーザー　　ローカル アカウント</div>';$("start-menu").querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>{$("start-menu").classList.add("hidden");PC.openApp(b.dataset.app);});};
-PC.installApp=id=>{const a=PC.appCatalog.find(x=>x.id===id);if(!a||PC.state.installedApps.includes(id))return;PC.state.installedApps.push(id);PC.syncInstalledApps();PC.save();PC.refreshAppMenus();PC.toast("アプリ ストア",a.name+" をインストールしました。");};
+PC.installApp=id=>{const a=PC.appCatalog.find(x=>x.id===id);if(!a||PC.state.installedApps.includes(id))return;PC.playSound("install");PC.state.installedApps.push(id);PC.syncInstalledApps();PC.save();PC.refreshAppMenus();PC.toast("アプリ ストア",a.name+" をインストールしました。");};
 PC.uninstallApp=id=>{if(!PC.state.installedApps.includes(id))return;PC.state.installedApps=PC.state.installedApps.filter(x=>x!==id);PC.apps=PC.apps.filter(x=>x.id!==id);PC.windows.filter(w=>w.id===id).forEach(PC.close);PC.save();PC.refreshAppMenus();PC.toast("アプリ ストア","アプリをアンインストールしました。");};
 PC.boot=()=>{
 PC.load();setTimeout(()=>{$("boot-status").textContent="ユーザー環境を読み込んでいます...";},850);
@@ -65,7 +65,7 @@ PC.powerTick=()=>{
  if(p.charging)p.battery=Math.min(100,p.battery+mins*1.5);else p.battery=Math.max(0,p.battery-mins*(s.lowPower?.45:1.0));
  if(p.battery<=15&&!p.warned){p.warned=true;PC.toast("バッテリー残量が少なくなっています","電源に接続するか、低電力モードを有効にしてください。");}
  if(p.battery>20)p.warned=false;
- if(p.battery<=0){p.battery=0;PC.toast("バッテリー切れ","PCは省電力状態になりました。設定から充電を開始できます。");}
+ if(p.battery<=0){p.battery=0;if(!p.emptyNotified){p.emptyNotified=true;PC.toast("バッテリー切れ","PCは省電力状態になりました。設定から充電を開始できます。");}}else if(p.battery>2){p.emptyNotified=false;}
  PC.updateBattery();PC.save();
 };
 
