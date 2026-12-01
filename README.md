@@ -14,3 +14,7 @@ All file operations are virtual and stay inside the game. No real operating-syst
 - A simulated battery indicator appears in the taskbar. Battery use is part of the game simulation only.
 - BIRD HOP uses a smaller canvas and throttled rendering; animation pauses when its window is minimized or the page is hidden.
 - Paint exports PNG files to the real browser download folder only when the user presses PNG保存. The in-game file manager remains virtual.
+
+- Auto-update setting controls a simulated local update check; diagnostics reveals local system status only and does not transmit data.
+- Battery simulation starts at 100%, drains during active play, and can be recharged from Settings. Offline time is not charged.
+- System UI now plays short synthesized interaction and notification tones when sound is enabled.
