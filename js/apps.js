@@ -54,4 +54,42 @@ if(dead&&!PC.state.flags.birdRoundEnded){PC.state.flags.birdRoundEnded=true;PC.s
 if(!playing&&!dead){}requestAnimationFrame(draw);}
 playing=false;draw();PC.state.birdPlayed=true;PC.save();PC.story&&PC.story.onBirdStart();
 };
+
+PC.appsRender.store=(root)=>{
+const draw=()=>{
+const installed=PC.state.installedApps||[];
+root.innerHTML='<div class="app-pad"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div style="font-size:20px">▣ Northstar Store</div><div class="muted" style="font-size:11px;margin-top:4px">アプリを追加して、このPCをもっと楽しもう。</div></div><span style="font-size:10px;color:#9db8c5">LOCAL STORE</span></div><h3 style="font-size:13px;font-weight:500;margin:22px 0 10px">おすすめアプリ</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px">'+PC.appCatalog.map(x=>'<article style="padding:13px;background:#ffffff09;border:1px solid #ffffff18;border-radius:7px;min-height:122px"><div style="font-size:23px">'+x.icon+'</div><b style="font-size:12px">'+esc(x.name)+'</b><div class="muted" style="font-size:10px;margin:5px 0 10px">'+esc(x.desc)+'</div><button class="tool-btn" data-install="'+x.id+'" style="width:100%">'+(installed.includes(x.id)?"インストール済み":"インストール")+'</button></article>').join("")+'</div><h3 style="font-size:13px;font-weight:500;margin:22px 0 10px">インストール済み</h3><div style="display:flex;flex-wrap:wrap;gap:7px">'+(installed.length?installed.map(id=>{const x=PC.appCatalog.find(z=>z.id===id);return x?'<span style="padding:7px 9px;background:#ffffff0a;border:1px solid #ffffff18;border-radius:5px;font-size:11px">'+x.icon+' '+esc(x.name)+' <button class="tool-btn" data-remove="'+id+'" style="margin-left:8px;padding:3px 6px">削除</button></span>':"";}).join(""):'<span class="muted" style="font-size:11px">まだアプリはありません。</span>')+'</div><p class="muted" style="font-size:10px;margin-top:18px">すべてNorthstar内で動作するアプリです。実際のPCには何もインストールされません。</p></div>';
+root.querySelectorAll("[data-install]").forEach(b=>b.onclick=()=>{if(!installed.includes(b.dataset.install))PC.installApp(b.dataset.install);draw();});
+root.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>PC.dialog("アンインストール","このアプリを削除しますか？",[{label:"キャンセル"},{label:"削除する",primary:true,action:()=>{PC.uninstallApp(b.dataset.remove);draw();}}]));
+};draw();
+};
+PC.appsRender.calculator=(root)=>{
+root.innerHTML='<div class="app-pad" style="max-width:340px;margin:auto"><h2 style="font-weight:400">電卓+</h2><input data-display value="0" readonly style="width:100%;padding:14px;background:#0c151e;color:#e8edf0;border:1px solid #52616b;border-radius:5px;text-align:right;font-size:25px;margin:8px 0 12px"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">'+["7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","="].map(x=>'<button class="tool-btn" data-key="'+x+'" style="padding:14px 4px;font-size:15px">'+x+'</button>').join("")+'</div><p class="muted" style="font-size:10px">基本的な四則演算に対応</p></div>';
+const d=root.querySelector("[data-display]");let first=null,op=null,reset=false;
+root.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{const k=b.dataset.key;if(k==="C"){d.value="0";first=null;op=null;reset=false;return;}if(["+","−","×","÷"].includes(k)){first=Number(d.value);op=k;reset=true;return;}if(k==="="){if(first!==null&&op){const n=Number(d.value);const v=op==="+"?first+n:op==="−"?first-n:op==="×"?first*n:n===0?NaN:first/n;d.value=Number.isFinite(v)?String(Number(v.toFixed(8))):"エラー";first=null;op=null;reset=true;}return;}if(k==="."){if(reset){d.value="0.";reset=false;}else if(!d.value.includes("."))d.value+=".";return;}if(reset||d.value==="0"||d.value==="エラー"){d.value=k;reset=false;}else if(d.value.length<14)d.value+=k;});
+};
+PC.appsRender.fortune=(root)=>{
+const fortunes=[["大吉","今日は新しいことを始めるのに良い日。"],["中吉","焦らず進めれば、思わぬ発見がありそう。"],["小吉","小さな成功を大切に。"],["吉","いつも通りが幸運の近道。"],["末吉","後半に流れが変わるかも。"],["凶","今日は慎重に。休憩も忘れずに。"]];
+root.innerHTML='<div class="app-pad" style="text-align:center;padding-top:35px"><div style="font-size:38px">✦</div><h2 style="font-weight:400">今日の運勢</h2><p class="muted">ボタンを押して占ってみよう。</p><div data-result style="margin:28px auto;min-height:95px;max-width:360px;padding:20px;background:#ffffff0a;border:1px solid #ffffff18;border-radius:8px"><span class="muted">まだ占っていません</span></div><button class="tool-btn" data-draw style="padding:11px 28px">占う</button></div>';
+root.querySelector("[data-draw]").onclick=()=>{const f=fortunes[Math.floor(Math.random()*fortunes.length)];root.querySelector("[data-result]").innerHTML='<div style="font-size:27px;color:#c2d9e2">'+f[0]+'</div><p style="font-size:12px">'+f[1]+'</p>';};
+};
+PC.appsRender.dice=(root)=>{
+root.innerHTML='<div class="app-pad" style="text-align:center;padding-top:35px"><h2 style="font-weight:400">ダイスラボ</h2><p class="muted">サイコロを振ろう。</p><div data-die style="font-size:100px;margin:25px">⚄</div><div data-number style="font-size:14px">結果待ち</div><button class="tool-btn" data-roll style="margin-top:20px;padding:10px 30px">振る！</button><div style="margin-top:18px"><button class="tool-btn" data-count="1">1個</button> <button class="tool-btn" data-count="2">2個</button> <button class="tool-btn" data-count="3">3個</button></div></div>';
+let count=1;root.querySelectorAll("[data-count]").forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);root.querySelectorAll("[data-count]").forEach(x=>x.style.background=x===b?"#526b78":"");});
+root.querySelector("[data-roll]").onclick=()=>{const vals=Array.from({length:count},()=>1+Math.floor(Math.random()*6));root.querySelector("[data-die]").textContent=vals.map(v=>["","⚀","⚁","⚂","⚃","⚄","⚅"][v]).join(" ");root.querySelector("[data-number]").textContent=vals.join(" + ")+" = "+vals.reduce((x,y)=>x+y,0);};
+};
+PC.appsRender.reaction=(root)=>{
+root.innerHTML='<div class="app-pad" style="text-align:center;padding-top:35px"><h2 style="font-weight:400">反射神経テスト</h2><p class="muted">開始を押し、画面が緑になったらすぐ押そう。</p><button data-hit style="width:min(360px,100%);height:190px;border:1px solid #718995;border-radius:9px;background:#34434b;font-size:16px">開始</button><p data-result class="muted">フライングに注意！</p></div>';
+const b=root.querySelector("[data-hit]"),out=root.querySelector("[data-result]");let mode="idle",timer=0,start=0;
+b.onclick=()=>{if(mode==="wait"){clearTimeout(timer);mode="idle";b.style.background="#34434b";b.textContent="開始";out.textContent="フライング！ もう一度挑戦。";return;}if(mode==="ready"){const ms=Math.round(performance.now()-start);mode="idle";b.style.background="#34434b";b.textContent="開始";out.textContent="反応時間："+ms+" ms";return;}mode="wait";b.style.background="#8a574d";b.textContent="待って…";out.textContent="合図が出るまで押さないで！";timer=setTimeout(()=>{if(mode!=="wait")return;mode="ready";start=performance.now();b.style.background="#477e65";b.textContent="今！";out.textContent="";},1000+Math.random()*2500);};
+};
+PC.appsRender.memory=(root)=>{
+const symbols=["◆","●","▲","★","♥","☀"];let cards=[],opened=[],matched=[],locked=false,moves=0;
+const start=()=>{cards=[...symbols,...symbols].sort(()=>Math.random()-.5);opened=[];matched=[];locked=false;moves=0;draw();};
+const draw=()=>{root.innerHTML='<div class="app-pad"><div style="display:flex;justify-content:space-between;align-items:center"><div><h2 style="font-weight:400;margin:0">記憶力カード</h2><p class="muted" style="font-size:11px">同じマークを2枚見つけよう。</p></div><span data-moves>手数 '+moves+'</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:440px;margin:18px auto">'+cards.map((v,i)=>'<button data-card="'+i+'" style="aspect-ratio:1;border:1px solid #718995;border-radius:7px;background:'+(matched.includes(i)?"#314d43":"#263744")+';font-size:25px">'+(matched.includes(i)||opened.includes(i)?v:"？")+'</button>').join("")+'</div><div style="text-align:center"><button class="tool-btn" data-restart>最初から</button><p data-status class="muted" style="font-size:11px"></p></div></div>';
+root.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>{const i=Number(b.dataset.card);if(locked||opened.includes(i)||matched.includes(i))return;opened.push(i);if(opened.length===2){moves++;if(cards[opened[0]]===cards[opened[1]]){matched.push(...opened);opened=[];if(matched.length===cards.length)root.querySelector("[data-status]").textContent="クリア！ "+moves+"手で完成。";}else{locked=true;setTimeout(()=>{opened=[];locked=false;draw();},750);}}draw();});
+root.querySelector("[data-restart]").onclick=start;
+};start();
+};
+
 })();
