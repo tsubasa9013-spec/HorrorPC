@@ -3,14 +3,22 @@
 const PC=window.PC={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-PC.$=$;PC.esc=esc;PC.windows=[];PC.z=10;PC.active=null;PC.state={day:1,opened:[],searches:[],birdBest:0,birdPlayed:false,notesSaved:0,characterSeen:false,glitchLevel:0,flags:{},ending:null,started:Date.now()};
+PC.$=$;PC.esc=esc;PC.windows=[];PC.z=10;PC.active=null;PC.state={day:1,opened:[],searches:[],birdBest:0,birdPlayed:false,notesSaved:0,characterSeen:false,glitchLevel:0,flags:{},ending:null,started:Date.now(),installedApps:[]};
 PC.apps=[
 {id:"files",name:"ファイル",icon:"▤",title:"ファイル エクスプローラー"},
 {id:"browser",name:"Northstar",icon:"◎",title:"Northstar ブラウザー"},
 {id:"notes",name:"メモ帳",icon:"▧",title:"メモ帳"},
 {id:"bird",name:"BIRD HOP",icon:"🐦",title:"BIRD HOP"},
 {id:"terminal",name:"ターミナル",icon:"›_",title:"システム ターミナル"},
-{id:"settings",name:"設定",icon:"⚙",title:"設定"}
+{id:"settings",name:"設定",icon:"⚙",title:"設定"},
+{id:"store",name:"アプリ ストア",icon:"▣",title:"Northstar アプリ ストア"}
+];
+PC.appCatalog=[
+{id:"calculator",name:"電卓+",icon:"＋",title:"電卓+",desc:"四則演算と計算履歴。",category:"ツール"},
+{id:"fortune",name:"今日の運勢",icon:"✦",title:"今日の運勢",desc:"毎回ちがう運勢を占います。",category:"エンタメ"},
+{id:"reaction",name:"反射神経テスト",icon:"⚡",title:"反射神経テスト",desc:"合図が出たら素早くタップ。",category:"ゲーム"},
+{id:"memory",name:"記憶力カード",icon:"▦",title:"記憶力カード",desc:"カードをめくってペアを探そう。",category:"ゲーム"},
+{id:"dice",name:"ダイスラボ",icon:"⚄",title:"ダイスラボ",desc:"サイコロを振って遊ぼう。",category:"エンタメ"}
 ];
 PC.fs={
 "デスクトップ":{type:"folder",items:["はじめに.txt","仕事のメモ.txt"]},
@@ -24,7 +32,11 @@ PC.fs={
 };
 PC.meta={"はじめに.txt":{date:"09:12"},"仕事のメモ.txt":{date:"09:14"},"購入明細.txt":{date:"09:16"},"readme.txt":{date:"09:16"}};
 PC.save=()=>{try{localStorage.setItem("northstar-save",JSON.stringify({fs:PC.fs,state:PC.state,meta:PC.meta}));}catch(e){}};
-PC.load=()=>{try{const d=JSON.parse(localStorage.getItem("northstar-save"));if(d){PC.fs=d.fs||PC.fs;PC.state=Object.assign(PC.state,d.state||{});PC.meta=d.meta||PC.meta;}}catch(e){}};
+PC.load=()=>{try{const d=JSON.parse(localStorage.getItem("northstar-save"));if(d){PC.fs=d.fs||PC.fs;PC.state=Object.assign(PC.state,d.state||{});PC.meta=d.meta||PC.meta;}}catch(e){}PC.state.installedApps=Array.isArray(PC.state.installedApps)?PC.state.installedApps:[];PC.syncInstalledApps();};
+PC.syncInstalledApps=()=>{PC.state.installedApps.forEach(id=>{const a=PC.appCatalog.find(x=>x.id===id);if(a&&!PC.apps.some(x=>x.id===id))PC.apps.push(a);});};
+PC.refreshAppMenus=()=>{PC.renderIcons();$("start-menu").innerHTML='<div class="start-head">NORTHSTAR / APPS</div><div class="start-grid">'+PC.apps.map(a=>'<button class="start-entry" data-app="'+a.id+'"><span>'+a.icon+'</span>'+a.name+"</button>").join("")+'</div><div class="start-foot">ユーザー　　ローカル アカウント</div>';$("start-menu").querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>{$("start-menu").classList.add("hidden");PC.openApp(b.dataset.app);});};
+PC.installApp=id=>{const a=PC.appCatalog.find(x=>x.id===id);if(!a||PC.state.installedApps.includes(id))return;PC.state.installedApps.push(id);PC.syncInstalledApps();PC.save();PC.refreshAppMenus();PC.toast("アプリ ストア",a.name+" をインストールしました。");};
+PC.uninstallApp=id=>{if(!PC.state.installedApps.includes(id))return;PC.state.installedApps=PC.state.installedApps.filter(x=>x!==id);PC.apps=PC.apps.filter(x=>x.id!==id);PC.windows.filter(w=>w.id===id).forEach(PC.close);PC.save();PC.refreshAppMenus();PC.toast("アプリ ストア","アプリをアンインストールしました。");};
 PC.boot=()=>{
 PC.load();setTimeout(()=>{$("boot-status").textContent="ユーザー環境を読み込んでいます...";},850);
 setTimeout(()=>{$("boot").classList.add("hidden");$("desktop").classList.remove("hidden");PC.renderIcons();PC.updateClock();setInterval(PC.updateClock,1000);PC.toast("NORTHSTAR OS","ようこそ。新しいPCの準備ができました。");PC.story&&PC.story.start();},3000);
@@ -45,8 +57,8 @@ PC.renameDesktop=el=>{const name=prompt("新しい名前",el.querySelector("span
 PC.deleteDesktop=el=>{PC.dialog("削除の確認","このショートカットをごみ箱へ移動しますか？",[{label:"キャンセル"},{label:"移動する",primary:true,action:()=>el.remove()}]);};
 PC.createFile=(name,content,folder)=>{PC.fs[name]={type:"text",content:content||""};PC.meta[name]={date:PC.updateTime()};const f=PC.fs[folder||"ドキュメント"];if(f&&f.items&&!f.items.includes(name))f.items.push(name);PC.save();};
 PC.updateTime=()=>new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
-PC.renderApp=(w,arg)=>{const body=w.el.querySelector(".window-body");if(w.id==="files")PC.appsRender.files(body,arg);else if(w.id==="browser")PC.appsRender.browser(body);else if(w.id==="notes")PC.appsRender.notes(body,arg);else if(w.id==="bird")PC.appsRender.bird(body);else if(w.id==="terminal")PC.appsRender.terminal(body);else if(w.id==="settings")PC.appsRender.settings(body);};
-$("start-button").onclick=()=>{$("start-menu").classList.toggle("hidden");$("calendar").classList.add("hidden");};
+PC.renderApp=(w,arg)=>{const body=w.el.querySelector(".window-body");if(w.id==="files")PC.appsRender.files(body,arg);else if(w.id==="browser")PC.appsRender.browser(body);else if(w.id==="notes")PC.appsRender.notes(body,arg);else if(w.id==="bird")PC.appsRender.bird(body);else if(w.id==="terminal")PC.appsRender.terminal(body);else if(w.id==="settings")PC.appsRender.settings(body);else if(w.id==="store")PC.appsRender.store(body);else if(w.id==="calculator")PC.appsRender.calculator(body);else if(w.id==="fortune")PC.appsRender.fortune(body);else if(w.id==="reaction")PC.appsRender.reaction(body);else if(w.id==="memory")PC.appsRender.memory(body);else if(w.id==="dice")PC.appsRender.dice(body);};
+$("start-button").onclick=()=>{$("start-menu").classList.toggle("hidden");$("calendar").classList.add("hidden");PC.refreshAppMenus();};
 $("start-menu").innerHTML='<div class="start-head">NORTHSTAR / APPS</div><div class="start-grid">'+PC.apps.map(a=>'<button class="start-entry" data-app="'+a.id+'"><span>'+a.icon+'</span>'+a.name+"</button>").join("")+'</div><div class="start-foot">ユーザー　　ローカル アカウント</div>';
 $("start-menu").querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>{$("start-menu").classList.add("hidden");PC.openApp(b.dataset.app);});
 $("clock").onclick=()=>{$("calendar").classList.toggle("hidden");$("start-menu").classList.add("hidden");const d=new Date();$("calendar").innerHTML="<h3>"+d.getFullYear()+"年 "+(d.getMonth()+1)+"月</h3><div class='calendar-grid'>"+["日","月","火","水","木","金","土"].map(x=>"<span>"+x+"</span>").join("")+Array.from({length:31},(_,i)=>"<span class='"+(i+1===d.getDate()?"today":"")+"'>"+(i+1)+"</span>").join("")+"</div>";};
