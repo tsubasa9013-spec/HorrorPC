@@ -34,9 +34,51 @@ const input=root.querySelector("input"),log=root.querySelector("[data-log]");
 input.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const cmd=input.value.trim();input.value="";let out="";if(cmd==="help")out="help  about  dir  whoami  date  cls";else if(cmd==="about")out="Northstar OS 4.17 / Kernel: NSK-4 / User: Guest";else if(cmd==="dir")out=Object.keys(PC.fs).join("    ");else if(cmd==="whoami")out="Guest";else if(cmd==="date")out=new Date().toString();else if(cmd==="cls")log.textContent="";else if(cmd)out="'"+cmd+"' は認識されていないコマンドです。";log.textContent+="\nNS> "+cmd+"\n"+out;root.scrollTop=root.scrollHeight;});
 };
 PC.appsRender.settings=(root)=>{
-root.innerHTML='<div class="app-pad"><h2 style="font-weight:400">設定</h2><p class="muted">NORTHSTAR OS の環境設定</p>'+[["外観","ダーク モード"],["通知","システム通知"],["プライバシー","診断データ"],["システム","自動更新"]].map((x,i)=>'<div class="settings-row"><span><b>'+x[0]+"</b><br><small class='muted'>"+x[1]+"</small></span><button class='switch "+(i===1?"on":"")+"' data-switch></button></div>").join("")+'<p class="muted" style="margin-top:24px;font-size:10px">デバイス名: NORTHSTAR-PC<br>OS バージョン: 4.17.204</p></div>';
-root.querySelectorAll("[data-switch]").forEach(b=>b.onclick=()=>b.classList.toggle("on"));
+const s=PC.state.settings,p=PC.state.power;
+const row=(key,title,sub)=>'<div class="settings-row"><span><b>'+title+'</b><br><small class="muted">'+sub+'</small></span><button class="switch '+(s[key]?"on":"")+'" data-toggle="'+key+'" aria-label="'+title+'"></button></div>';
+root.innerHTML='<div class="app-pad"><h2 style="font-weight:400">設定</h2><p class="muted">NORTHSTAR OS の環境設定</p><h3 class="settings-heading">個人用設定</h3>'+row("dark","ダークモード","画面の配色を切り替える")+'<div class="settings-row"><span><b>壁紙</b><br><small class="muted">デスクトップ背景</small></span><select data-wallpaper class="setting-select"><option value="default">Northstar</option><option value="dusk">夕暮れ</option><option value="forest">森林</option><option value="plain">シンプル</option></select></div><h3 class="settings-heading">サウンドと通知</h3>'+row("sound","システムサウンド","操作音・通知音")+row("notifications","通知","トースト通知の表示")+'<div class="settings-row"><span><b>音量</b><br><small class="muted">システム音量</small></span><input data-volume type="range" min="0" max="100" value="'+s.volume+'"></div><h3 class="settings-heading">システム</h3>'+row("diagnostics","診断データ","使用状況データの送信（ゲーム内設定）")+row("autoUpdate","自動更新","仮想アプリの更新")+row("lowPower","低電力モード","バッテリー消費を抑える")+'<div class="settings-row"><span><b>電源</b><br><small class="muted">残量 '+Math.round(p.battery)+'% / '+(p.charging?"充電中":"バッテリー駆動")+'</small></span><button class="tool-btn" data-charge>'+(p.charging?"充電を停止":"充電を開始")+'</button></div><p class="muted" style="margin-top:24px;font-size:10px">デバイス名: NORTHSTAR-PC<br>OS バージョン: 4.18.102</p></div>';
+const wall=root.querySelector("[data-wallpaper]");wall.value=s.wallpaper;wall.onchange=()=>{s.wallpaper=wall.value;PC.applySettings();PC.save();PC.playSound("click");};
+root.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>{const k=b.dataset.toggle;s[k]=!s[k];b.classList.toggle("on",s[k]);PC.applySettings();PC.save();PC.playSound("click");});
+root.querySelector("[data-volume]").oninput=e=>{s.volume=Number(e.target.value);PC.save();};
+root.querySelector("[data-charge]").onclick=()=>{p.charging=!p.charging;p.lastTick=Date.now();PC.save();PC.updateBattery();PC.appsRender.settings(root);PC.playSound("click");};
 };
+PC.appsRender.bird=(root)=>{
+root.innerHTML='<div class="bird-wrap"><div class="bird-hud"><b>BIRD HOP</b><span>BEST <strong data-best>0</strong>　 SCORE <strong data-score>0</strong></span></div><canvas class="bird-canvas" width="480" height="280"></canvas><div class="bird-help">クリック / タップ / Space で鳥が浮上します。土管の間を通り抜けよう。</div></div>';
+const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d"),scoreEl=root.querySelector("[data-score]"),bestEl=root.querySelector("[data-best]");
+let bird={x:120,y:125,v:0},pipes=[],score=0,playing=false,dead=false,frame=0,raf=0,lastDraw=0;
+bestEl.textContent=PC.state.birdBest;
+const reset=()=>{bird={x:120,y:125,v:0};pipes=[];score=0;frame=0;dead=false;playing=true;PC.state.flags.birdRoundEnded=false;scoreEl.textContent="0";};
+const flap=()=>{if(!playing||dead){reset();return;}bird.v=-4.2;PC.playSound("click");};
+canvas.addEventListener("pointerdown",flap);
+const win=PC.windows.find(x=>x.id==="bird"&&x.el.contains(root));
+const keyHandler=e=>{if(e.code==="Space"&&root.isConnected&&PC.active===win){e.preventDefault();flap();}};
+document.addEventListener("keydown",keyHandler);
+root.addEventListener("DOMNodeRemoved",()=>document.removeEventListener("keydown",keyHandler),{once:true});
+function draw(now=0){
+ if(!root.isConnected)return;
+ if(document.hidden||(win&&(win.min||win.el.style.display==="none"))){raf=requestAnimationFrame(draw);return;}
+ if(now-lastDraw<33){raf=requestAnimationFrame(draw);return;}
+ const scale=Math.min(2,(now-lastDraw||33)/16.67);lastDraw=now;
+ const w=480,h=280;ctx.clearRect(0,0,w,h);ctx.fillStyle="#b7c9c4";ctx.fillRect(0,0,w,h);
+ ctx.fillStyle="#dce0cf";for(let i=0;i<8;i++)ctx.fillRect((i*68-frame*.27)%520,42+(i%4)*20,34,2);
+ if(playing&&!dead){
+  frame++;bird.v+=.18*scale;bird.y+=bird.v*scale;
+  if(frame%53===1)pipes.push({x:500,gap:82+Math.random()*76});
+  pipes.forEach(p=>p.x-=1.7*scale);pipes=pipes.filter(p=>p.x>-50);
+  pipes.forEach(p=>{if(!p.passed&&p.x<bird.x){p.passed=true;score++;scoreEl.textContent=score;}if(bird.x+10>p.x&&bird.x-10<p.x+36&&(bird.y-8<p.gap||bird.y+8>p.gap+87))dead=true;});
+  if(bird.y<0||bird.y>h-16)dead=true;
+ }
+ ctx.fillStyle="#667e72";pipes.forEach(p=>{ctx.fillRect(p.x,0,36,p.gap);ctx.fillRect(p.x,p.gap+87,36,h-p.gap-87);ctx.fillStyle="#526b60";ctx.fillRect(p.x-4,p.gap-11,44,11);ctx.fillRect(p.x-4,p.gap+87,44,11);ctx.fillStyle="#667e72";});
+ ctx.fillStyle="#e6b64f";ctx.beginPath();ctx.ellipse(bird.x,bird.y,11,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#f5eee0";ctx.beginPath();ctx.arc(bird.x+4,bird.y-3,3,0,7);ctx.fill();ctx.fillStyle="#29343a";ctx.beginPath();ctx.arc(bird.x+5,bird.y-3,1.3,0,7);ctx.fill();ctx.fillStyle="#bd7449";ctx.fillRect(bird.x+9,bird.y,7,3);
+ ctx.fillStyle="#6e8069";ctx.fillRect(0,h-16,w,16);
+ if(!playing||dead){ctx.fillStyle="#17252bcc";ctx.fillRect(65,95,350,90);ctx.fillStyle="#f4f0df";ctx.textAlign="center";ctx.font="22px sans-serif";ctx.fillText(dead?"GAME OVER":"BIRD HOP",240,126);ctx.font="13px sans-serif";ctx.fillText(dead?"クリックしてもう一度":"クリックしてスタート",240,154);}
+ if(dead&&!PC.state.flags.birdRoundEnded){PC.state.flags.birdRoundEnded=true;PC.story&&PC.story.onBirdScore(score);}
+ if(dead&&PC.state.birdBest<score){PC.state.birdBest=score;bestEl.textContent=score;PC.save();PC.story&&PC.story.onBirdScore(score);}
+ raf=requestAnimationFrame(draw);
+}
+playing=false;raf=requestAnimationFrame(draw);PC.state.birdPlayed=true;PC.save();PC.story&&PC.story.onBirdStart();
+};
+
 PC.appsRender.bird=(root)=>{
 root.innerHTML='<div class="bird-wrap"><div class="bird-hud"><b>BIRD HOP</b><span>BEST <strong data-best>0</strong>　 SCORE <strong data-score>0</strong></span></div><canvas class="bird-canvas" width="480" height="280"></canvas><div class="bird-help">クリック / タップ / Space で鳥が浮上します。土管の間を通り抜けよう。</div></div>';
 const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d"),scoreEl=root.querySelector("[data-score]"),bestEl=root.querySelector("[data-best]");
