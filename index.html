@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101722">
+<title>PSYCHOLOGICAL PC — desktop environment</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="boot" class="boot"><div class="boot-mark">◈</div><div class="boot-name">NORTHSTAR COMPUTING</div><div class="boot-sub">PERSONAL SYSTEM / BUILD 04.17</div><div class="boot-track"><i></i></div><div id="boot-status">システムを起動しています...</div></div>
+<main id="desktop" class="desktop hidden" aria-label="デスクトップ">
+  <div class="desktop-wallpaper"></div>
+  <div id="desktop-icons" class="desktop-icons"></div>
+  <div id="windows" class="windows"></div>
+  <div id="toast-layer" class="toast-layer"></div>
+  <div id="glitch-layer" class="glitch-layer"></div>
+  <div id="start-menu" class="start-menu hidden"></div>
+  <div id="calendar" class="calendar hidden"></div>
+  <div class="taskbar">
+    <button id="start-button" class="start-button" title="スタート"><span class="start-glyph">◈</span></button>
+    <div id="task-items" class="task-items"></div>
+    <div class="task-tray"><span id="network-icon">◉</span><span id="sound-icon">◖</span><button id="clock" class="clock"><b id="clock-time">09:41</b><small id="clock-date">2026/04/17</small></button></div>
+  </div>
+</main>
+<div id="modal-layer"></div>
+<script src="js/core.js"></script>
+<script src="js/apps.js"></script>
+<script src="js/story.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){PC.boot();});</script>
+</body>
+</html>
