@@ -43,58 +43,44 @@ root.querySelector("[data-volume]").oninput=e=>{s.volume=Number(e.target.value);
 root.querySelector("[data-charge]").onclick=()=>{p.charging=!p.charging;p.lastTick=Date.now();PC.save();PC.updateBattery();PC.appsRender.settings(root);PC.playSound("click");};
 };
 PC.appsRender.bird=(root)=>{
-root.innerHTML='<div class="bird-wrap"><div class="bird-hud"><b>BIRD HOP</b><span>BEST <strong data-best>0</strong>　 SCORE <strong data-score>0</strong></span></div><canvas class="bird-canvas" width="480" height="280"></canvas><div class="bird-help">クリック / タップ / Space で鳥が浮上します。土管の間を通り抜けよう。</div></div>';
+root.innerHTML='<div class="bird-wrap"><div class="bird-hud"><b>BIRD HOP</b><span>BEST <strong data-best>0</strong>　 SCORE <strong data-score>0</strong></span></div><div class="bird-stage"><canvas class="bird-canvas" width="480" height="280"></canvas></div><div class="bird-help">クリック / タップ / Space で鳥が浮上します。最初の障害物までは余裕があります。</div></div>';
 const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d"),scoreEl=root.querySelector("[data-score]"),bestEl=root.querySelector("[data-best]");
-let bird={x:120,y:125,v:0},pipes=[],score=0,playing=false,dead=false,frame=0,raf=0,lastDraw=0;
-bestEl.textContent=PC.state.birdBest;
-const reset=()=>{bird={x:120,y:125,v:0};pipes=[];score=0;frame=0;dead=false;playing=true;PC.state.flags.birdRoundEnded=false;scoreEl.textContent="0";};
-const flap=()=>{if(!playing||dead){reset();return;}bird.v=-4.2;PC.playSound("click");};
-canvas.addEventListener("pointerdown",flap);
 const win=PC.windows.find(x=>x.id==="bird"&&x.el.contains(root));
+let bird={x:120,y:135,v:0},pipes=[],score=0,playing=false,dead=false,frame=0,raf=0,last=0,disposed=false;
+bestEl.textContent=PC.state.birdBest;
+const reset=()=>{bird={x:120,y:135,v:-3.8};pipes=[];score=0;frame=0;dead=false;playing=true;PC.state.flags.birdRoundEnded=false;scoreEl.textContent="0";};
+const flap=()=>{if(!playing||dead){reset();return;}bird.v=-3.8;PC.playSound("click");};
 const keyHandler=e=>{if(e.code==="Space"&&root.isConnected&&PC.active===win){e.preventDefault();flap();}};
+const canRun=()=>!disposed&&root.isConnected&&!document.hidden&&!(win&&(win.min||win.el.style.display==="none"));
+const schedule=()=>{if(!raf&&canRun())raf=requestAnimationFrame(draw);};
+const cleanup=()=>{disposed=true;if(raf)cancelAnimationFrame(raf);raf=0;document.removeEventListener("keydown",keyHandler);document.removeEventListener("visibilitychange",visibilityHandler);observer&&observer.disconnect();};
+const visibilityHandler=()=>{if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;}else schedule();};
 document.addEventListener("keydown",keyHandler);
-root.addEventListener("DOMNodeRemoved",()=>document.removeEventListener("keydown",keyHandler),{once:true});
+document.addEventListener("visibilitychange",visibilityHandler);
+const observer=win?new MutationObserver(()=>{if(canRun())schedule();else if(raf){cancelAnimationFrame(raf);raf=0;}}):null;
+if(observer&&win)observer.observe(win.el,{attributes:true,attributeFilter:["style"]});
+canvas.addEventListener("pointerdown",flap);
 function draw(now=0){
- if(!root.isConnected)return;
- if(document.hidden||(win&&(win.min||win.el.style.display==="none"))){raf=requestAnimationFrame(draw);return;}
- if(now-lastDraw<33){raf=requestAnimationFrame(draw);return;}
- const scale=Math.min(2,(now-lastDraw||33)/16.67);lastDraw=now;
+ raf=0;if(!canRun())return;
+ if(!last)last=now;const dt=Math.min(34,Math.max(0,now-last));last=now;const step=dt/16.667;
  const w=480,h=280;ctx.clearRect(0,0,w,h);ctx.fillStyle="#b7c9c4";ctx.fillRect(0,0,w,h);
- ctx.fillStyle="#dce0cf";for(let i=0;i<8;i++)ctx.fillRect((i*68-frame*.27)%520,42+(i%4)*20,34,2);
+ ctx.fillStyle="#dce0cf";for(let i=0;i<8;i++)ctx.fillRect((i*68-frame*.24)%520,42+(i%4)*20,34,2);
  if(playing&&!dead){
-  frame++;bird.v+=.18*scale;bird.y+=bird.v*scale;
-  if(frame%53===1)pipes.push({x:500,gap:82+Math.random()*76});
-  pipes.forEach(p=>p.x-=1.7*scale);pipes=pipes.filter(p=>p.x>-50);
-  pipes.forEach(p=>{if(!p.passed&&p.x<bird.x){p.passed=true;score++;scoreEl.textContent=score;}if(bird.x+10>p.x&&bird.x-10<p.x+36&&(bird.y-8<p.gap||bird.y+8>p.gap+87))dead=true;});
-  if(bird.y<0||bird.y>h-16)dead=true;
+  frame++;bird.v+=.19*step;bird.y+=bird.v*step;
+  if(frame%92===1)pipes.push({x:500,gap:58+Math.random()*28});
+  pipes.forEach(p=>p.x-=1.75*step);pipes=pipes.filter(p=>p.x>-55);
+  pipes.forEach(p=>{if(!p.passed&&p.x+36<bird.x){p.passed=true;score++;scoreEl.textContent=score;}if(bird.x+10>p.x&&bird.x-10<p.x+36&&(bird.y-8<p.gap||bird.y+8>p.gap+112))dead=true;});
+  if(bird.y<8||bird.y>h-24)dead=true;
  }
- ctx.fillStyle="#667e72";pipes.forEach(p=>{ctx.fillRect(p.x,0,36,p.gap);ctx.fillRect(p.x,p.gap+87,36,h-p.gap-87);ctx.fillStyle="#526b60";ctx.fillRect(p.x-4,p.gap-11,44,11);ctx.fillRect(p.x-4,p.gap+87,44,11);ctx.fillStyle="#667e72";});
+ ctx.fillStyle="#667e72";pipes.forEach(p=>{ctx.fillRect(p.x,0,36,p.gap);ctx.fillRect(p.x,p.gap+112,36,h-p.gap-112);ctx.fillStyle="#526b60";ctx.fillRect(p.x-4,p.gap-11,44,11);ctx.fillRect(p.x-4,p.gap+112,44,11);ctx.fillStyle="#667e72";});
  ctx.fillStyle="#e6b64f";ctx.beginPath();ctx.ellipse(bird.x,bird.y,11,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#f5eee0";ctx.beginPath();ctx.arc(bird.x+4,bird.y-3,3,0,7);ctx.fill();ctx.fillStyle="#29343a";ctx.beginPath();ctx.arc(bird.x+5,bird.y-3,1.3,0,7);ctx.fill();ctx.fillStyle="#bd7449";ctx.fillRect(bird.x+9,bird.y,7,3);
  ctx.fillStyle="#6e8069";ctx.fillRect(0,h-16,w,16);
  if(!playing||dead){ctx.fillStyle="#17252bcc";ctx.fillRect(65,95,350,90);ctx.fillStyle="#f4f0df";ctx.textAlign="center";ctx.font="22px sans-serif";ctx.fillText(dead?"GAME OVER":"BIRD HOP",240,126);ctx.font="13px sans-serif";ctx.fillText(dead?"クリックしてもう一度":"クリックしてスタート",240,154);}
- if(dead&&!PC.state.flags.birdRoundEnded){PC.state.flags.birdRoundEnded=true;PC.story&&PC.story.onBirdScore(score);}
- if(dead&&PC.state.birdBest<score){PC.state.birdBest=score;bestEl.textContent=score;PC.save();PC.story&&PC.story.onBirdScore(score);}
- raf=requestAnimationFrame(draw);
+ if(dead&&!PC.state.flags.birdRoundEnded){PC.state.flags.birdRoundEnded=true;PC.story&&PC.story.onBirdScore(score);if(score>PC.state.birdBest){PC.state.birdBest=score;bestEl.textContent=score;PC.save();}}
+ if(now-last>=0){}schedule();
 }
-playing=false;raf=requestAnimationFrame(draw);PC.state.birdPlayed=true;PC.save();PC.story&&PC.story.onBirdStart();
-};
-
-PC.appsRender.bird=(root)=>{
-root.innerHTML='<div class="bird-wrap"><div class="bird-hud"><b>BIRD HOP</b><span>BEST <strong data-best>0</strong>　 SCORE <strong data-score>0</strong></span></div><canvas class="bird-canvas" width="480" height="280"></canvas><div class="bird-help">クリック / タップ / Space で鳥が浮上します。土管の間を通り抜けよう。</div></div>';
-const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d"),scoreEl=root.querySelector("[data-score]"),bestEl=root.querySelector("[data-best]");
-let bird={x:155,y:190,v:0},pipes=[],score=0,playing=false,dead=false,frame=0;bestEl.textContent=PC.state.birdBest;
-const reset=()=>{bird={x:155,y:190,v:0};pipes=[];score=0;frame=0;dead=false;playing=true;PC.state.flags.birdRoundEnded=false;scoreEl.textContent="0";};
-const flap=()=>{if(!playing||dead){reset();return;}bird.v=-5.5;};
-canvas.addEventListener("pointerdown",flap);document.addEventListener("keydown",function key(e){if(e.code==="Space"&&root.isConnected){e.preventDefault();flap();}});
-let raf=0,lastDraw=0;function draw(now=0){if(!root.isConnected)return;const win=PC.windows.find(x=>x.id==="bird"&&x.el.contains(root));if(document.hidden||(win&&(win.min||win.el.style.display==="none"))){raf=requestAnimationFrame(draw);return;}if(now-lastDraw<33){raf=requestAnimationFrame(draw);return;}const scale=Math.min(2,(now-lastDraw||33)/16.67);lastDraw=now;const w=480,h=280;ctx.clearRect(0,0,w,h);ctx.fillStyle="#b7c9c4";ctx.fillRect(0,0,w,h);ctx.fillStyle="#dce0cf";for(let i=0;i<12;i++){ctx.fillRect((i*61-frame*.4)%520,60+(i%4)*25,45,2);}
-if(playing&&!dead){frame++;bird.v+=.27*scale;bird.y+=bird.v*scale;if(frame%105===1)pipes.push({x:500,gap:80+Math.random()*75});pipes.forEach(p=>p.x-=2.5*scale);pipes=pipes.filter(p=>p.x>-70);pipes.forEach(p=>{if(!p.passed&&p.x<bird.x){p.passed=true;score++;scoreEl.textContent=score;}if(bird.x+13>p.x&&bird.x-13<p.x+38&&(bird.y-11<p.gap||bird.y+11>p.gap+88))dead=true;});if(bird.y<0||bird.y>h-25)dead=true;}
-ctx.fillStyle="#667e72";pipes.forEach(p=>{ctx.fillRect(p.x,0,54,p.gap);ctx.fillRect(p.x,p.gap+88,38,h-p.gap-88);ctx.fillStyle="#526b60";ctx.fillRect(p.x-4,p.gap-12,46,12);ctx.fillRect(p.x-4,p.gap+88,46,12);ctx.fillStyle="#667e72";});
-ctx.fillStyle="#e6b64f";ctx.beginPath();ctx.ellipse(bird.x,bird.y,15,11,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#f5eee0";ctx.beginPath();ctx.arc(bird.x+6,bird.y-4,4,0,7);ctx.fill();ctx.fillStyle="#29343a";ctx.beginPath();ctx.arc(bird.x+7,bird.y-4,1.7,0,7);ctx.fill();ctx.fillStyle="#bd7449";ctx.fillRect(bird.x+12,bird.y,9,4);
-ctx.fillStyle="#6e8069";ctx.fillRect(0,h-24,w,24);
-if(!playing||dead){ctx.fillStyle="#17252bcc";ctx.fillRect(70,95,340,90);ctx.fillStyle="#f4f0df";ctx.textAlign="center";ctx.font="22px sans-serif";ctx.fillText(dead?"GAME OVER":"BIRD HOP",240,125);ctx.font="13px sans-serif";ctx.fillText(dead?"クリックしてもう一度":"クリックしてスタート",240,153);}
-if(dead&&!PC.state.flags.birdRoundEnded){PC.state.flags.birdRoundEnded=true;PC.story&&PC.story.onBirdScore(score);}if(dead&&PC.state.birdBest<score){PC.state.birdBest=score;bestEl.textContent=score;PC.save();PC.story&&PC.story.onBirdScore(score);}
-if(!playing&&!dead){}raf=requestAnimationFrame(draw);}
-playing=false;raf=requestAnimationFrame(draw);PC.state.birdPlayed=true;PC.save();PC.story&&PC.story.onBirdStart();
+const oldCleanup=win&&win.cleanup; if(win)win.cleanup=()=>{if(oldCleanup)oldCleanup();cleanup();};
+schedule();PC.state.birdPlayed=true;PC.save();PC.story&&PC.story.onBirdStart();
 };
 
 PC.appsRender.store=(root)=>{
