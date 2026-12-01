@@ -28,7 +28,7 @@ const originalOpen=PC.openApp;
 PC.openApp=(id,arg)=>{const w=originalOpen(id,arg);story.advance();return w;};
 story.glitch=()=>{
 const layer=$("glitch-layer");PC.state.glitchLevel++;PC.save();let count=PC.state.glitchLevel>2?18:8;
-for(let i=0;i<count;i++){const p=document.createElement("div");p.className="error-pop";p.style.left=(Math.random()*Math.max(20,innerWidth-270))+"px";p.style.top=(Math.random()*Math.max(20,innerHeight-150))+"px";p.style.transform="rotate("+(Math.random()*8-4)+"deg)";p.innerHTML='<header>Northstar — システム エラー</header><p>'+(i%4===0?"あなたは、これを読むのが初めてです。":"予期しない状態が発生しました。")+'</p><button>閉じる</button>';p.querySelector("button").onclick=()=>p.remove();layer.appendChild(p);}
+for(let i=0;i<count;i++){const p=document.createElement("div");p.className="error-pop";p.setAttribute("role","alertdialog");p.style.left=(Math.random()*Math.max(20,innerWidth-270))+"px";p.style.top=(Math.random()*Math.max(20,innerHeight-150))+"px";p.style.transform="rotate("+(Math.random()*8-4)+"deg)";p.innerHTML='<header>Northstar — システム エラー</header><p>'+(i%4===0?"あなたは、これを読むのが初めてです。":"予期しない状態が発生しました。")+'</p><button>閉じる</button>';p.querySelector("button").setAttribute("aria-label","システムエラーを閉じる");p.querySelector("button").onclick=()=>{p.remove();};layer.appendChild(p);}
 later(()=>{layer.querySelectorAll(".error-pop").forEach((p,i)=>{if(i>2)p.remove();});},9000);
 };
 story.character=()=>{
