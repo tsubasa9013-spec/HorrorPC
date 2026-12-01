@@ -46,7 +46,7 @@ PC.appsRender.bird=(root)=>{
 root.innerHTML='<div class="bird-wrap"><div class="bird-hud"><b>BIRD HOP</b><span>BEST <strong data-best>0</strong>　 SCORE <strong data-score>0</strong></span></div><div class="bird-stage"><canvas class="bird-canvas" width="480" height="280"></canvas></div><div class="bird-help">クリック / タップ / Space で鳥が浮上します。最初の障害物までは余裕があります。</div></div>';
 const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d"),scoreEl=root.querySelector("[data-score]"),bestEl=root.querySelector("[data-best]");
 const win=PC.windows.find(x=>x.id==="bird"&&x.el.contains(root));
-let bird={x:120,y:135,v:0},pipes=[],score=0,playing=false,dead=false,frame=0,raf=0,last=0,disposed=false;
+let bird={x:120,y:135,v:0},pipes=[],score=0,playing=false,dead=false,frame=0,raf=0,last=0,lastRender=0,disposed=false;
 bestEl.textContent=PC.state.birdBest;
 const reset=()=>{bird={x:120,y:135,v:-3.8};pipes=[];score=0;frame=0;dead=false;playing=true;PC.state.flags.birdRoundEnded=false;scoreEl.textContent="0";};
 const flap=()=>{if(!playing||dead){reset();return;}bird.v=-3.8;PC.playSound("click");};
@@ -62,6 +62,7 @@ if(observer&&win)observer.observe(win.el,{attributes:true,attributeFilter:["styl
 canvas.addEventListener("pointerdown",flap);
 function draw(now=0){
  raf=0;if(!canRun())return;
+ if(lastRender&&now-lastRender<32){schedule();return;}lastRender=now;
  if(!last)last=now;const dt=Math.min(34,Math.max(0,now-last));last=now;const step=dt/16.667;
  const w=480,h=280;ctx.clearRect(0,0,w,h);ctx.fillStyle="#b7c9c4";ctx.fillRect(0,0,w,h);
  ctx.fillStyle="#dce0cf";for(let i=0;i<8;i++)ctx.fillRect((i*68-frame*.24)%520,42+(i%4)*20,34,2);
@@ -77,7 +78,7 @@ function draw(now=0){
  ctx.fillStyle="#6e8069";ctx.fillRect(0,h-16,w,16);
  if(!playing||dead){ctx.fillStyle="#17252bcc";ctx.fillRect(65,95,350,90);ctx.fillStyle="#f4f0df";ctx.textAlign="center";ctx.font="22px sans-serif";ctx.fillText(dead?"GAME OVER":"BIRD HOP",240,126);ctx.font="13px sans-serif";ctx.fillText(dead?"クリックしてもう一度":"クリックしてスタート",240,154);}
  if(dead&&!PC.state.flags.birdRoundEnded){PC.state.flags.birdRoundEnded=true;PC.story&&PC.story.onBirdScore(score);if(score>PC.state.birdBest){PC.state.birdBest=score;bestEl.textContent=score;PC.save();}}
- if(now-last>=0){}schedule();
+ schedule();
 }
 const oldCleanup=win&&win.cleanup; if(win)win.cleanup=()=>{if(oldCleanup)oldCleanup();cleanup();};
 schedule();PC.state.birdPlayed=true;PC.save();PC.story&&PC.story.onBirdStart();
